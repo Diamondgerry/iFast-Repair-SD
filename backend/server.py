@@ -618,7 +618,13 @@ async def get_admin_data(user: dict = Depends(get_current_user)):
         {"id": str(r["_id"]), "name": r.get("name", ""), "rating": r.get("rating", 0), "text": r.get("text", ""), "device": r.get("device", ""), "created_at": r.get("created_at")}
         for r in review_docs
     ]
-    return {"payments": payments, "sell_quotes": sell_quotes, "buy_quotes": buy_quotes, "appointments": appointments, "reviews": reviews}
+    # <--- MAKE SURE THESE TWO LINES ARE ADDED HERE:
+    inventory_docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
+    inventory = [{**doc, "id": str(doc.pop("_id"))} for doc in inventory_docs]
+    
+    # <--- AND "inventory": inventory IS INCLUDED IN THIS RETURN LINE:
+    return {"payments": payments, "sell_quotes": sell_quotes, "buy_quotes": buy_quotes, "appointments": appointments, "reviews": reviews, "inventory": inventory}
+
 
 
 @api_router.delete("/admin/reviews/{review_id}")
@@ -656,6 +662,71 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
             check['timestamp'] = datetime.fromisoformat(check['timestamp'])
 
     return status_checks
+
+
+class InventoryItemCreate(BaseModel):
+    item_type: str = "device"  # "device" or "accessory"
+    category: str = "Phones"
+    brand: str = "APPLE"
+    model: str
+    sku: str
+    price: float
+    in_stock: bool = True
+    color: str = ""
+    color_hex: str = "#2C2C2E"
+    grade: str = "A"
+    grade_label: str = "Like New"
+    storage: str = ""
+    carrier: str = "Unlocked"
+    battery: int = 100
+    image: str = ""
+
+
+@api_router.get("/inventory")
+async def get_public_inventory():
+    docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
+    items = []
+    for d in docs:
+        d["id"] = str(d.pop("_id"))
+        items.append(d)
+    return items
+
+
+@api_router.post("/admin/inventory")
+async def admin_add_inventory(item: InventoryItemCreate, user: dict = Depends(get_current_user)):
+    doc = item.model_dump()
+    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    res = await db.inventory.insert_one(doc)
+    doc["id"] = str(res.inserted_id)
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.patch("/admin/inventory/{item_id}/toggle")
+async def admin_toggle_inventory(item_id: str, user: dict = Depends(get_current_user)):
+    try:
+        oid = ObjectId(item_id)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Invalid item id.")
+    existing = await db.inventory.find_one({"_id": oid})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Item not found.")
+    new_status = not existing.get("in_stock", True)
+    await db.inventory.update_one({"_id": oid}, {"$set": {"in_stock": new_status}})
+    return {"id": item_id, "in_stock": new_status}
+
+
+@api_router.delete("/admin/inventory/{item_id}")
+async def admin_delete_inventory(item_id: str, user: dict = Depends(get_current_user)):
+    try:
+        oid = ObjectId(item_id)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Invalid item id.")
+    res = await db.inventory.delete_one({"_id": oid})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Item not found.")
+    return {"status": "deleted"}
+
 
 # Include the router in the main app
 app.include_router(api_router)

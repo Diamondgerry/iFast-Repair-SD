@@ -8,7 +8,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const DEVICES = ["iPhone", "Samsung Galaxy", "iPad / Tablet", "MacBook / Laptop", "Game Console", "Not sure — needs a diagnostic"];
 const SERVICES = ["Diagnostic", "Screen Repair", "Battery Replacement", "Charging Port", "Water Damage", "Other"];
 const CHEVRON =
-  "bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22%3E%3Cpath d=%22M1 1l5 5 5-5%22 stroke=%22%23FFDE00%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E')] bg-[position:right_1rem_center] bg-no-repeat";
+  "bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22%3E%3Cpath d=%22M1 1l5 5 5-5%22 stroke=%22%23060D18%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E')] bg-[position:right_1rem_center] bg-no-repeat";
 
 const todayStr = () => {
   const d = new Date();
@@ -67,10 +67,14 @@ export default function Appointment() {
     transition: { duration: 0.7, delay, ease: EASE },
   });
 
+  const labelClass = "field-label !text-[#FFD60A] !font-extrabold";
+  const inputClass =
+    "field !bg-white !text-slate-900 placeholder:!text-slate-400 !border-slate-300 focus:!border-[#FFD60A] focus:!ring-2 focus:!ring-[#FFD60A]/40";
+
   return (
     <section
       id="book"
-      className="scroll-mt-24 border-t border-white/10 py-24 md:py-32"
+      className="scroll-mt-24 border-t border-white/10 bg-[#060D18] py-24 md:py-32"
       data-testid="appointment-section"
     >
       <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-14 px-5 md:px-10 lg:grid-cols-2 lg:gap-20">
@@ -112,15 +116,15 @@ export default function Appointment() {
           {...fade(0.1)}
           onSubmit={onSubmit}
           data-testid="appointment-form"
-          className="h-fit border border-white/10 bg-brand-black p-6 md:p-10"
+          className="h-fit rounded-2xl border border-slate-800 bg-[#0B1526] p-6 shadow-xl md:p-10"
         >
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="ap-name" className="field-label">Name *</label>
+              <label htmlFor="ap-name" className={labelClass}>Name *</label>
               <input
                 id="ap-name"
                 data-testid="appointment-form-name"
-                className="field"
+                className={inputClass}
                 value={form.name}
                 onChange={set("name")}
                 placeholder="Jane Doe"
@@ -128,11 +132,11 @@ export default function Appointment() {
               />
             </div>
             <div>
-              <label htmlFor="ap-phone" className="field-label">Phone *</label>
+              <label htmlFor="ap-phone" className={labelClass}>Phone *</label>
               <input
                 id="ap-phone"
                 data-testid="appointment-form-phone"
-                className="field"
+                className={inputClass}
                 type="tel"
                 value={form.phone}
                 onChange={set("phone")}
@@ -142,11 +146,11 @@ export default function Appointment() {
             </div>
           </div>
           <div className="mt-5">
-            <label htmlFor="ap-email" className="field-label">Email</label>
+            <label htmlFor="ap-email" className={labelClass}>Email</label>
             <input
               id="ap-email"
               data-testid="appointment-form-email"
-              className="field"
+              className={inputClass}
               type="email"
               value={form.email}
               onChange={set("email")}
@@ -155,45 +159,45 @@ export default function Appointment() {
           </div>
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="ap-device" className="field-label">Device *</label>
+              <label htmlFor="ap-device" className={labelClass}>Device *</label>
               <select
                 id="ap-device"
                 data-testid="appointment-form-device"
-                className={`field appearance-none pr-10 ${CHEVRON}`}
+                className={`${inputClass} appearance-none pr-10 ${CHEVRON}`}
                 value={form.device}
                 onChange={set("device")}
                 required
               >
-                <option value="" disabled>Select your device…</option>
+                <option value="" disabled className="bg-white text-slate-400">Select your device…</option>
                 {DEVICES.map((d) => (
-                  <option key={d} value={d} className="bg-brand-black">{d}</option>
+                  <option key={d} value={d} className="bg-white text-slate-900">{d}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="ap-service" className="field-label">Service *</label>
+              <label htmlFor="ap-service" className={labelClass}>Service *</label>
               <select
                 id="ap-service"
                 data-testid="appointment-form-service"
-                className={`field appearance-none pr-10 ${CHEVRON}`}
+                className={`${inputClass} appearance-none pr-10 ${CHEVRON}`}
                 value={form.service}
                 onChange={set("service")}
                 required
               >
-                <option value="" disabled>What do you need?</option>
+                <option value="" disabled className="bg-white text-slate-400">What do you need?</option>
                 {SERVICES.map((s) => (
-                  <option key={s} value={s} className="bg-brand-black">{s}</option>
+                  <option key={s} value={s} className="bg-white text-slate-900">{s}</option>
                 ))}
               </select>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="ap-date" className="field-label">Day *</label>
+              <label htmlFor="ap-date" className={labelClass}>Day *</label>
               <input
                 id="ap-date"
                 data-testid="appointment-form-date"
-                className="field [color-scheme:dark]"
+                className={`${inputClass} [color-scheme:light]`}
                 type="date"
                 min={todayStr()}
                 value={form.date}
@@ -202,11 +206,11 @@ export default function Appointment() {
               />
             </div>
             <div>
-              <label htmlFor="ap-time" className="field-label">Time *</label>
+              <label htmlFor="ap-time" className={labelClass}>Time *</label>
               {closed ? (
                 <p
                   data-testid="appointment-closed-note"
-                  className="field flex items-center border-brand-yellow/50 text-brand-yellow"
+                  className="field flex items-center !border-brand-yellow/50 !bg-[#060D18] !text-brand-yellow"
                 >
                   Closed Sundays — pick another day
                 </p>
@@ -214,28 +218,28 @@ export default function Appointment() {
                 <select
                   id="ap-time"
                   data-testid="appointment-form-time"
-                  className={`field appearance-none pr-10 ${CHEVRON}`}
+                  className={`${inputClass} appearance-none pr-10 ${CHEVRON}`}
                   value={form.time}
                   onChange={set("time")}
                   required
                   disabled={!form.date}
                 >
-                  <option value="" disabled>
+                  <option value="" disabled className="bg-white text-slate-400">
                     {form.date ? "Pick a time…" : "Pick a day first…"}
                   </option>
                   {(slots || []).map((t) => (
-                    <option key={t} value={t} className="bg-brand-black">{t}</option>
+                    <option key={t} value={t} className="bg-white text-slate-900">{t}</option>
                   ))}
                 </select>
               )}
             </div>
           </div>
           <div className="mt-5">
-            <label htmlFor="ap-notes" className="field-label">Anything we should know?</label>
+            <label htmlFor="ap-notes" className={labelClass}>Anything we should know?</label>
             <textarea
               id="ap-notes"
               data-testid="appointment-form-notes"
-              className="field min-h-[90px] resize-y"
+              className={`${inputClass} min-h-[90px] resize-y`}
               value={form.notes}
               onChange={set("notes")}
               placeholder="e.g. screen + battery, or 'not turning on'"
@@ -249,7 +253,7 @@ export default function Appointment() {
           >
             {sending ? "Booking…" : "Request this time"}
           </button>
-          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-[0.15em] text-white/35">
+          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-[0.15em] text-white/45">
             No payment needed — we confirm every booking first.
           </p>
         </motion.form>
