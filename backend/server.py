@@ -626,7 +626,6 @@ async def get_admin_data(user: dict = Depends(get_current_user)):
     return {"payments": payments, "sell_quotes": sell_quotes, "buy_quotes": buy_quotes, "appointments": appointments, "reviews": reviews, "inventory": inventory}
 
 
-
 @api_router.delete("/admin/reviews/{review_id}")
 async def admin_delete_review(review_id: str, user: dict = Depends(get_current_user)):
     try:
@@ -701,6 +700,33 @@ async def admin_add_inventory(item: InventoryItemCreate, user: dict = Depends(ge
     doc.pop("_id", None)
     return doc
 
+
+@api_router.put("/admin/inventory/{item_id}")
+async def admin_update_inventory(
+    item_id: str,
+    item: InventoryItemCreate,
+    user: dict = Depends(get_current_user)
+):
+    try:
+        oid = ObjectId(item_id)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Invalid item id.")
+
+    update_data = item.model_dump()
+
+    result = await db.inventory.update_one(
+        {"_id": oid},
+        {"$set": update_data}
+    )
+
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Item not found.")
+
+    updated = await db.inventory.find_one({"_id": oid})
+
+    updated["id"] = str(updated.pop("_id"))
+
+    return updated
 
 @api_router.patch("/admin/inventory/{item_id}/toggle")
 async def admin_toggle_inventory(item_id: str, user: dict = Depends(get_current_user)):
