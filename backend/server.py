@@ -610,32 +610,43 @@ async def auth_refresh(request: Request, response: Response):
 @api_router.get("/admin/data")
 async def get_admin_data(user: dict = Depends(get_current_user)):
     payments = await db.payment_transactions.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+
     sell_quotes = await db.sell_quotes.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+
     buy_quotes = await db.buy_quotes.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+
     appointments = await db.appointments.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+
     review_docs = await db.reviews.find({}).sort("created_at", -1).limit(200).to_list(200)
+
     reviews = [
-        {"id": str(r["_id"]), "name": r.get("name", ""), "rating": r.get("rating", 0), "text": r.get("text", ""), "device": r.get("device", ""), "created_at": r.get("created_at")}
+        {
+            "id": str(r["_id"]),
+            "name": r.get("name", ""),
+            "rating": r.get("rating", 0),
+            "text": r.get("text", ""),
+            "device": r.get("device", ""),
+            "created_at": r.get("created_at")
+        }
         for r in review_docs
     ]
-    # <--- MAKE SURE THESE TWO LINES ARE ADDED HERE:
+
     inventory_docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
-inventory_docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
 
-inventory = []
-for doc in inventory_docs:
-    mongo_id = doc.pop("_id", None)
-    doc["id"] = str(mongo_id) if mongo_id is not None else ""
-    inventory.append(doc)
+    inventory = []
+    for doc in inventory_docs:
+        mongo_id = doc.pop("_id", None)
+        doc["id"] = str(mongo_id) if mongo_id is not None else ""
+        inventory.append(doc)
 
-return {
-    "payments": payments,
-    "sell_quotes": sell_quotes,
-    "buy_quotes": buy_quotes,
-    "appointments": appointments,
-    "reviews": reviews,
-    "inventory": inventory
-}
+    return {
+        "payments": payments,
+        "sell_quotes": sell_quotes,
+        "buy_quotes": buy_quotes,
+        "appointments": appointments,
+        "reviews": reviews,
+        "inventory": inventory
+    }
     
     # <--- AND "inventory": inventory IS INCLUDED IN THIS RETURN LINE:
     return {"payments": payments, "sell_quotes": sell_quotes, "buy_quotes": buy_quotes, "appointments": appointments, "reviews": reviews, "inventory": inventory}
