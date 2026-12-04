@@ -18,9 +18,18 @@ import {
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const BRANDS_BY_CATEGORY = {
+  Phones: ['Apple', 'Samsung', 'Google', 'Motorola', 'OnePlus', 'TCL', 'REVVL', 'Other'],
+  Tablets: ['Apple', 'Samsung', 'Microsoft', 'Lenovo', 'TCL', 'Amazon', 'Google', 'Other'],
+  Smartwatches: ['Apple', 'Samsung', 'Google', 'Other'],
+  Laptops: ['Apple', 'Dell', 'HP', 'Lenovo', 'ASUS', 'Acer', 'Microsoft', 'MSI', 'Razer', 'Samsung', 'Other'],
+};
+
 export default function BuyPage() {
-  const [items, setItems] = useState([]);
+  const [devices, setDevices] = useState([]);
+  const [accessories, setAccessories] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [selectedCategory, setSelectedCategory] = useState('Phones');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBrand, setSelectedBrand] = useState('All Brands');
@@ -35,16 +44,52 @@ export default function BuyPage() {
     axios
       .get(`${API}/inventory`)
       .then((res) => {
-        if (active && Array.isArray(res.data)) {
-          setItems(res.data);
-        }
+        if (!active) return;
+        const items = Array.isArray(res.data) ? res.data : [];
+        const liveDevices = items
+          .filter((item) => (item.item_type || 'device') === 'device')
+          .map((item) => ({
+            id: item.id,
+            category: item.category || 'Phones',
+            brand: (item.brand || 'Other').trim(),
+            model: item.model || '',
+            sku: item.sku || '',
+            price: Number(item.price) || 0,
+            inStock: item.in_stock !== false,
+            color: item.color || 'Standard',
+            colorHex: item.color_hex || '#2C2C2E',
+            grade: item.grade || 'A',
+            gradeLabel: item.grade_label || 'Like New',
+            storage: item.storage || '—',
+            carrier: item.carrier || 'Unlocked',
+            battery: Number(item.battery) || 100,
+            image: item.image || '',
+          }));
+
+        const liveAccessories = items
+          .filter((item) => item.item_type === 'accessory')
+          .map((item) => ({
+            id: item.id,
+            name: item.model || '',
+            price: Number(item.price) || 0,
+            inStock: item.in_stock !== false,
+            actionText: item.in_stock !== false ? 'CHECK' : 'ASK US',
+            sku: item.sku || '',
+            image: item.image || '',
+          }));
+
+        setDevices(liveDevices);
+        setAccessories(liveAccessories);
       })
       .catch(() => {
-        if (active) setItems([]);
+        if (!active) return;
+        setDevices([]);
+        setAccessories([]);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
@@ -57,11 +102,17 @@ export default function BuyPage() {
     { name: 'Laptops', icon: Laptop },
   ];
 
-  const devices = items.filter((item) => (item.item_type || 'device') === 'device');
-  const accessories = items.filter((item) => item.item_type === 'accessory');
+  // Build brand dropdown dynamically for the selected category, keeping preset options + any custom brands added in Admin
+  const presetBrands = BRANDS_BY_CATEGORY[selectedCategory] || ['Apple', 'Samsung', 'Google', 'Other'];
+  const customCategoryBrands = devices
+    .filter((d) => d.category === selectedCategory && d.brand)
+    .map((d) => d.brand)
+    .filter((b) => !presetBrands.some((p) => p.toLowerCase() === b.toLowerCase()));
+  const activeBrandOptions = Array.from(new Set([...presetBrands, ...customCategoryBrands]));
 
   const filteredDevices = devices
     .filter((device) => {
+      if (inStockOnly && !device.inStock) return false;
       if (device.category !== selectedCategory) return false;
       if (
         selectedBrand !== 'All Brands' &&
@@ -70,38 +121,42 @@ export default function BuyPage() {
         return false;
       }
       if (selectedGrade !== 'ALL' && device.grade !== selectedGrade) return false;
-      const price = Number(device.price) || 0;
-      if (selectedPrice === 'Under $500' && price >= 500) return false;
-      if (selectedPrice === '$500 - $900' && (price < 500 || price > 900)) {
+      if (selectedPrice === 'Under $500' && device.price >= 500) return false;
+      if (
+        selectedPrice === '$500 - $900' &&
+        (device.price < 500 || device.price > 900)
+      ) {
         return false;
       }
-      if (selectedPrice === '$900+' && price <= 900) return false;
+      if (selectedPrice === '$900+' && device.price <= 900) return false;
 
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase();
         const matchesQuery =
-          (device.model || '').toLowerCase().includes(q) ||
-          (device.storage || '').toLowerCase().includes(q) ||
-          (device.carrier || '').toLowerCase().includes(q) ||
-          (device.sku || '').toLowerCase().includes(q);
+          device.model.toLowerCase().includes(q) ||
+          device.brand.toLowerCase().includes(q) ||
+          device.storage.toLowerCase().includes(q) ||
+          device.carrier.toLowerCase().includes(q) ||
+          device.sku.toLowerCase().includes(q);
         if (!matchesQuery) return false;
       }
 
       return true;
     })
     .sort((a, b) => {
-      if (sortBy === 'Price: Low to High') return Number(a.price) - Number(b.price);
-      if (sortBy === 'Price: High to Low') return Number(b.price) - Number(a.price);
+      if (sortBy === 'Price: Low to High') return a.price - b.price;
+      if (sortBy === 'Price: High to Low') return b.price - a.price;
       return 0;
     });
 
   const filteredAccessories = accessories.filter((item) =>
-    inStockOnly ? Boolean(item.in_stock) : true
+    inStockOnly ? item.inStock : true
   );
 
   return (
     <div className="min-h-screen bg-[#060D18] text-white font-sans pb-12 selection:bg-[#FFD60A] selection:text-[#060D18]">
       <div className="relative">
+        {/* Subtle City Skyline Gradient Backdrop */}
         <div
           className="absolute inset-x-0 top-0 h-64 bg-cover bg-center opacity-20 pointer-events-none"
           style={{
@@ -112,7 +167,7 @@ export default function BuyPage() {
         <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-[#060D18]/40 via-[#060D18]/80 to-[#060D18] pointer-events-none" />
 
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-24">
-          {/* Header */}
+          {/* Page Title & Live Inventory Pill */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
             <div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-wide text-[#FFD60A] uppercase">
@@ -128,14 +183,17 @@ export default function BuyPage() {
             </div>
           </div>
 
-          {/* Category Tabs */}
+          {/* Category Filter Tabs */}
           <div className="flex flex-wrap gap-2.5 mb-5">
             {categories.map(({ name, icon: Icon }) => {
               const isActive = selectedCategory === name;
               return (
                 <button
                   key={name}
-                  onClick={() => setSelectedCategory(name)}
+                  onClick={() => {
+                    setSelectedCategory(name);
+                    setSelectedBrand('All Brands');
+                  }}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#FFD60A] text-[#060D18] shadow-md shadow-yellow-500/20'
@@ -149,9 +207,10 @@ export default function BuyPage() {
             })}
           </div>
 
-          {/* Filter Bar */}
+          {/* Search & Multi-Filter Bar */}
           <div className="bg-[#0B1526]/95 border border-slate-800 rounded-xl p-3.5 mb-6 shadow-lg">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+              {/* Search Box */}
               <div className="lg:col-span-4 relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -163,16 +222,19 @@ export default function BuyPage() {
                 />
               </div>
 
+              {/* Dropdowns */}
               <div className="lg:col-span-5 grid grid-cols-3 gap-2">
                 <select
                   value={selectedBrand}
                   onChange={(e) => setSelectedBrand(e.target.value)}
                   className="bg-[#060D18] border border-slate-800 rounded-lg px-2.5 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-[#FFD60A]"
                 >
-                  <option>All Brands</option>
-                  <option>Apple</option>
-                  <option>Samsung</option>
-                  <option>Google</option>
+                  <option value="All Brands">All Brands</option>
+                  {activeBrandOptions.map((brand) => (
+                    <option key={brand} value={brand}>
+                      {brand}
+                    </option>
+                  ))}
                 </select>
 
                 <select
@@ -197,12 +259,13 @@ export default function BuyPage() {
                 </select>
               </div>
 
+              {/* Grade Pills */}
               <div className="lg:col-span-3 flex items-center justify-between lg:justify-end gap-2">
                 <span className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
                   GRADE
                 </span>
                 <div className="flex items-center gap-1">
-                  {['ALL', 'A', 'B', 'C'].map((grade) => (
+                  {['ALL', 'A', 'B', 'C', 'Renewed'].map((grade) => (
                     <button
                       key={grade}
                       onClick={() => setSelectedGrade(grade)}
@@ -223,27 +286,23 @@ export default function BuyPage() {
           {/* Device Cards Grid */}
           {loading ? (
             <div className="bg-[#0B1526] border border-slate-800 rounded-xl p-10 text-center mb-10">
-              <p className="text-slate-400 font-mono text-xs uppercase tracking-widest animate-pulse">
+              <p className="text-slate-400 font-mono text-xs uppercase tracking-widest">
                 Loading live inventory...
               </p>
             </div>
           ) : filteredDevices.length === 0 ? (
-            <div className="bg-[#0B1526] border border-slate-800 rounded-xl p-10 text-center mb-10">
-              <p className="text-white font-bold text-base">
-                No {selectedCategory.toLowerCase()} currently listed online.
+            <div className="bg-[#0B1526] border border-slate-800 rounded-xl p-8 text-center mb-10">
+              <p className="text-slate-200 font-bold text-base">
+                No {selectedCategory.toLowerCase()} currently listed matching your filters.
               </p>
-              <p className="text-slate-400 text-xs sm:text-sm mt-1.5 max-w-md mx-auto">
-                Our in-store stock updates daily! Call or text us to check what just arrived.
+              <p className="text-slate-400 text-xs sm:text-sm mt-1">
+                Inventory updates daily — call or text (619) 621-1111 to ask about incoming stock.
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-3">
-                <a
-                  href="tel:6196211111"
-                  className="bg-[#FFD60A] hover:bg-[#f5cb00] text-[#060D18] font-black text-xs uppercase px-4 py-2.5 rounded-lg inline-flex items-center gap-1.5"
-                >
-                  <Phone className="w-3.5 h-3.5 fill-current" />
-                  Call (619) 621-1111
-                </a>
-                {(searchQuery || selectedBrand !== 'All Brands' || selectedPrice !== 'Any Price' || selectedGrade !== 'ALL') && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                {(searchQuery ||
+                  selectedBrand !== 'All Brands' ||
+                  selectedPrice !== 'Any Price' ||
+                  selectedGrade !== 'ALL') && (
                   <button
                     onClick={() => {
                       setSearchQuery('');
@@ -251,138 +310,147 @@ export default function BuyPage() {
                       setSelectedPrice('Any Price');
                       setSelectedGrade('ALL');
                     }}
-                    className="bg-[#060D18] border border-slate-700 text-slate-200 font-bold text-xs uppercase px-4 py-2.5 rounded-lg cursor-pointer"
+                    className="bg-[#FFD60A] text-[#060D18] font-black text-xs uppercase px-4 py-2 rounded-lg cursor-pointer"
                   >
                     Reset Filters
                   </button>
                 )}
+                <a
+                  href="tel:6196211111"
+                  className="bg-[#111E33] border border-slate-700 text-white font-bold text-xs uppercase px-4 py-2 rounded-lg"
+                >
+                  Call (619) 621-1111
+                </a>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-10">
-              {filteredDevices.map((device) => {
-                const isAvailable = device.in_stock !== false;
-                return (
-                  <div
-                    key={device.id}
-                    className="bg-[#0B1526] border border-slate-800 hover:border-slate-700 rounded-2xl p-4 transition-all flex flex-col justify-between shadow-lg"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        {isAvailable ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-extrabold tracking-wide">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            IN STOCK
-                          </span>
+              {filteredDevices.map((device) => (
+                <div
+                  key={device.id}
+                  className="bg-[#0B1526] border border-slate-800 hover:border-slate-700 rounded-2xl p-4 transition-all flex flex-col justify-between shadow-lg"
+                >
+                  <div>
+                    {/* Top Row: Stock Status & SKU */}
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-extrabold tracking-wide ${
+                        device.inStock
+                          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                          : "bg-red-500/15 border-red-500/30 text-red-300"
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${device.inStock ? "bg-emerald-400" : "bg-red-400"}`} />
+                        {device.inStock ? "IN STOCK" : "SOLD OUT"}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        {device.sku}
+                      </span>
+                    </div>
+
+                    {/* Device Image + Details */}
+                    <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                      <div className="w-28 h-36 bg-[#060D18] rounded-xl border border-slate-800 flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                        {device.image ? (
+                          <img
+                            src={device.image}
+                            alt={device.model}
+                            className="max-h-full object-contain"
+                          />
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-extrabold tracking-wide">
-                            SOLD OUT
-                          </span>
+                          <Smartphone className="w-10 h-10 text-slate-600" />
                         )}
-                        <span className="text-[11px] font-mono text-slate-400">
-                          {device.sku}
-                        </span>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-                        <div className="w-28 h-36 bg-[#060D18] rounded-xl border border-slate-800 flex items-center justify-center p-2 shrink-0 overflow-hidden">
-                          {device.image ? (
-                            <img
-                              src={device.image}
-                              alt={device.model}
-                              className="max-h-full object-contain"
-                            />
-                          ) : (
-                            <Smartphone className="w-10 h-10 text-slate-600" />
-                          )}
-                        </div>
+                      <div className="flex-1 w-full text-center sm:text-left">
+                        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
+                          {device.brand}
+                        </p>
+                        <h2 className="text-lg font-extrabold text-white mt-0.5">
+                          {device.model}
+                        </h2>
+                        <p className="text-2xl font-black text-[#FFD60A] mt-0.5 mb-3">
+                          ${device.price}
+                        </p>
 
-                        <div className="flex-1 w-full text-center sm:text-left">
-                          <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-                            {device.brand}
-                          </p>
-                          <h2 className="text-lg font-extrabold text-white mt-0.5">
-                            {device.model}
-                          </h2>
-                          <p className="text-2xl font-black text-[#FFD60A] mt-0.5 mb-3">
-                            ${device.price}
-                          </p>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-left">
-                            <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
-                              <span className="block text-[9px] font-bold text-slate-400 uppercase">
-                                COLOR
-                              </span>
-                              <div className="flex items-center gap-1 mt-0.5">
-                                <span
-                                  className="w-2 h-2 rounded-full shrink-0 border border-white/20"
-                                  style={{ backgroundColor: device.color_hex || '#9A9893' }}
-                                />
-                                <span className="text-[11px] font-semibold text-white truncate">
-                                  {device.color || 'Standard'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
-                              <span className="block text-[9px] font-bold text-slate-400 uppercase">
-                                GRADE
-                              </span>
-                              <div className="flex items-center gap-1 mt-0.5">
-                                <span className="w-3.5 h-3.5 rounded-full bg-[#FFD60A] text-[#060D18] text-[9px] font-black flex items-center justify-center shrink-0">
-                                  {device.grade || 'A'}
-                                </span>
-                                <span className="text-[11px] font-semibold text-white truncate">
-                                  {device.grade_label || 'Like New'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
-                              <span className="block text-[9px] font-bold text-slate-400 uppercase">
-                                STORAGE
-                              </span>
-                              <span className="block text-[11px] font-semibold text-white mt-0.5">
-                                {device.storage || '—'}
+                        {/* 4-Box Specs Grid */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-left">
+                          <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
+                            <span className="block text-[9px] font-bold text-slate-400 uppercase">
+                              COLOR
+                            </span>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0 border border-white/20"
+                                style={{ backgroundColor: device.colorHex }}
+                              />
+                              <span className="text-[11px] font-semibold text-white truncate">
+                                {device.color}
                               </span>
                             </div>
+                          </div>
 
-                            <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
-                              <span className="block text-[9px] font-bold text-slate-400 uppercase">
-                                CARRIER
+                          <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
+                            <span className="block text-[9px] font-bold text-slate-400 uppercase">
+                              GRADE
+                            </span>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span className="w-3.5 h-3.5 rounded-full bg-[#FFD60A] text-[#060D18] text-[9px] font-black flex items-center justify-center shrink-0">
+                                {String(device.grade).toLowerCase() === "renewed" ? "R" : device.grade}
                               </span>
-                              <span className="block text-[11px] font-semibold text-white mt-0.5">
-                                {device.carrier || 'Unlocked'}
+                              <span className="text-[11px] font-semibold text-white truncate">
+                                {device.gradeLabel}
                               </span>
                             </div>
+                          </div>
+
+                          <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
+                            <span className="block text-[9px] font-bold text-slate-400 uppercase">
+                              STORAGE
+                            </span>
+                            <span className="block text-[11px] font-semibold text-white mt-0.5">
+                              {device.storage}
+                            </span>
+                          </div>
+
+                          <div className="bg-[#060D18] border border-slate-800 rounded-lg p-1.5">
+                            <span className="block text-[9px] font-bold text-slate-400 uppercase">
+                              CARRIER
+                            </span>
+                            <span className="block text-[11px] font-semibold text-white mt-0.5">
+                              {device.carrier}
+                            </span>
                           </div>
                         </div>
                       </div>
                     </div>
-
-                    <div className="mt-4 pt-2.5 border-t border-slate-800/70">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 mb-2.5">
-                        <BatteryCharging className="w-3.5 h-3.5" />
-                        <span>{device.battery || 100}% Battery</span>
-                      </div>
-
-                      <button
-                        onClick={() =>
-                          setActiveModalItem({
-                            name: device.model,
-                            sku: device.sku,
-                          })
-                        }
-                        className="w-full bg-[#FFD60A] hover:bg-[#f5cb00] text-[#060D18] font-black text-xs sm:text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-transform active:scale-[0.99] cursor-pointer"
-                      >
-                        <Search className="w-3.5 h-3.5 stroke-[2.5]" />
-                        CHECK AVAILABILITY
-                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </button>
-                    </div>
                   </div>
-                );
-              })}
+
+                  {/* Battery Health & Check Availability Button */}
+                  <div className="mt-4 pt-2.5 border-t border-slate-800/70">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 mb-2.5">
+                      <BatteryCharging className="w-3.5 h-3.5" />
+                      <span>{device.battery}% Battery</span>
+                    </div>
+
+                    <button
+                      onClick={() =>
+                        setActiveModalItem({
+                          name: device.model,
+                          sku: device.sku,
+                        })
+                      }
+                      className={`w-full font-black text-xs sm:text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-transform active:scale-[0.99] cursor-pointer ${
+                        device.inStock
+                          ? "bg-[#FFD60A] hover:bg-[#f5cb00] text-[#060D18]"
+                          : "bg-slate-700 hover:bg-slate-600 text-white"
+                      }`}
+                    >
+                      <Search className="w-3.5 h-3.5 stroke-[2.5]" />
+                      {device.inStock ? "CHECK AVAILABILITY" : "ASK ABOUT RESTOCK"}
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -414,61 +482,56 @@ export default function BuyPage() {
 
             {filteredAccessories.length === 0 ? (
               <div className="bg-[#0B1526] border border-slate-800 rounded-xl p-8 text-center">
-                <p className="text-slate-300 text-sm font-semibold">
-                  No accessories listed online yet — call or text us for in-store chargers, cases &amp; screen protectors!
+                <p className="text-slate-300 text-xs sm:text-sm">
+                  No accessories listed right now — call (619) 621-1111 or visit us in-store for chargers, cases & screen protectors.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {filteredAccessories.map((acc) => {
-                  const isAvailable = acc.in_stock !== false;
-                  return (
-                    <div
-                      key={acc.id}
-                      className="bg-[#0B1526] border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 flex flex-col justify-between transition-all"
-                    >
-                      <div>
-                        <div className="h-28 bg-white rounded-lg mb-2.5 flex items-center justify-center p-2.5 overflow-hidden">
-                          {acc.image ? (
-                            <img
-                              src={acc.image}
-                              alt={acc.model}
-                              className="max-h-full max-w-full object-contain"
-                            />
-                          ) : (
-                            <span className="text-slate-400 text-xs font-semibold">
-                              Accessory
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="text-xs sm:text-sm font-bold text-white leading-snug mb-2.5">
-                          {acc.model}
-                        </h3>
+                {filteredAccessories.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="bg-[#0B1526] border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 flex flex-col justify-between transition-all"
+                  >
+                    <div>
+                      <div className="h-28 bg-white rounded-lg mb-2.5 flex items-center justify-center p-2.5 overflow-hidden">
+                        {acc.image ? (
+                          <img
+                            src={acc.image}
+                            alt={acc.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <Zap className="w-8 h-8 text-slate-400" />
+                        )}
                       </div>
-
-                      <div className="flex items-center justify-between pt-1.5">
-                        <span className="text-lg font-black text-[#FFD60A]">
-                          ${Number(acc.price).toFixed(2)}
-                        </span>
-                        <button
-                          onClick={() =>
-                            setActiveModalItem({
-                              name: acc.model,
-                              sku: acc.sku,
-                            })
-                          }
-                          className={`px-3 py-1 rounded-lg text-[11px] font-black transition-colors cursor-pointer ${
-                            isAvailable
-                              ? 'bg-[#FFD60A] hover:bg-[#f5cb00] text-[#060D18]'
-                              : 'bg-[#162238] hover:bg-[#1e2e4a] text-[#FFD60A] border border-slate-700'
-                          }`}
-                        >
-                          {isAvailable ? 'CHECK' : 'ASK US'}
-                        </button>
-                      </div>
+                      <h3 className="text-xs sm:text-sm font-bold text-white leading-snug mb-2.5">
+                        {acc.name}
+                      </h3>
                     </div>
-                  );
-                })}
+
+                    <div className="flex items-center justify-between pt-1.5">
+                      <span className="text-lg font-black text-[#FFD60A]">
+                        ${acc.price.toFixed(2)}
+                      </span>
+                      <button
+                        onClick={() =>
+                          setActiveModalItem({
+                            name: acc.name,
+                            sku: acc.sku,
+                          })
+                        }
+                        className={`px-3 py-1 rounded-lg text-[11px] font-black transition-colors cursor-pointer ${
+                          acc.actionText === 'CHECK'
+                            ? 'bg-[#FFD60A] hover:bg-[#f5cb00] text-[#060D18]'
+                            : 'bg-[#162238] hover:bg-[#1e2e4a] text-[#FFD60A] border border-slate-700'
+                        }`}
+                      >
+                        {acc.actionText}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -569,3 +632,6 @@ export default function BuyPage() {
     </div>
   );
 }
+
+
+
