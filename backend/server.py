@@ -620,7 +620,22 @@ async def get_admin_data(user: dict = Depends(get_current_user)):
     ]
     # <--- MAKE SURE THESE TWO LINES ARE ADDED HERE:
     inventory_docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
-    inventory = [{**doc, "id": str(doc.pop("_id"))} for doc in inventory_docs]
+inventory_docs = await db.inventory.find({}).sort("created_at", -1).limit(300).to_list(300)
+
+inventory = []
+for doc in inventory_docs:
+    mongo_id = doc.pop("_id", None)
+    doc["id"] = str(mongo_id) if mongo_id is not None else ""
+    inventory.append(doc)
+
+return {
+    "payments": payments,
+    "sell_quotes": sell_quotes,
+    "buy_quotes": buy_quotes,
+    "appointments": appointments,
+    "reviews": reviews,
+    "inventory": inventory
+}
     
     # <--- AND "inventory": inventory IS INCLUDED IN THIS RETURN LINE:
     return {"payments": payments, "sell_quotes": sell_quotes, "buy_quotes": buy_quotes, "appointments": appointments, "reviews": reviews, "inventory": inventory}
