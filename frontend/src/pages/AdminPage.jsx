@@ -483,6 +483,32 @@ export default function AdminPage() {
     }
   };
 
+  const updateAppointmentStatus = async (appointment, status) => {
+    try {
+      await axios.patch(
+        `${API}/admin/appointments/${appointment.id}/status?status=${encodeURIComponent(status)}`,
+        {},
+        { withCredentials: true }
+      );
+      toast.success(`Appointment marked ${status.replaceAll("_", " ")}.`);
+      await loadData();
+    } catch (err) {
+      toast.error(formatApiErrorDetail(err.response?.data?.detail) || "Couldn't update appointment status.");
+    }
+  };
+
+  const deleteAppointment = async (appointment) => {
+    const customer = appointment.name || "this customer";
+    if (!window.confirm(`Permanently delete the ${appointment.status} appointment for ${customer}? This cannot be undone.`)) return;
+    try {
+      await axios.delete(`${API}/admin/appointments/${appointment.id}`, { withCredentials: true });
+      toast.success("Appointment deleted. Its time slot is now available again.");
+      await loadData();
+    } catch (err) {
+      toast.error(formatApiErrorDetail(err.response?.data?.detail) || "Couldn't delete the appointment.");
+    }
+  };
+
   const addInventoryItem = async (e) => {
     e.preventDefault();
     if (savingItem) return;
@@ -776,7 +802,39 @@ export default function AdminPage() {
         { label: "Device", render: (r) => r.device || "—" },
         { label: "Service", render: (r) => r.service || "—" },
         { label: "When", render: (r) => `${r.date || ""} · ${r.time || ""}` },
-        { label: "Status", render: (r) => r.status },
+        {
+          label: "Status",
+          render: (r) => (
+            <select
+              value={r.status || "requested"}
+              onChange={(e) => updateAppointmentStatus(r, e.target.value)}
+              aria-label={`Status for ${r.name || "appointment"}`}
+              className="rounded border border-white/20 bg-brand-surface px-2 py-1 text-[11px] text-white outline-none focus:border-brand-yellow"
+            >
+              <option value="requested">Requested</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          ),
+        },
+        {
+          label: "Manage",
+          render: (r) => (["completed", "cancelled", "rejected"].includes((r.status || "").toLowerCase()) ? (
+            <button
+              type="button"
+              onClick={() => deleteAppointment(r)}
+              data-testid={`admin-delete-appointment-${r.id}`}
+              className="inline-flex items-center gap-1 text-red-400 transition-colors hover:text-red-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </button>
+          ) : (
+            <span className="text-white/30">Available after completion</span>
+          )),
+        },
       ],
     },
     {
