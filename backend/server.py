@@ -624,24 +624,50 @@ async def auth_me(user: dict = Depends(get_current_user)):
     return {"email": user["email"], "role": user.get("role", "admin")}
 
 
+def appointment_id_query(appointment_id: str) -> dict:
+    """Match appointment IDs stored as either BSON ObjectIds or strings."""
+    if not appointment_id or not appointment_id.strip():
+        raise HTTPException(status_code=422, detail="Invalid appointment id.")
+    candidates = [appointment_id]
+    if ObjectId.is_valid(appointment_id):
+        candidates.append(ObjectId(appointment_id))
+    return {"_id": {"$in": candidates}}
+
+
 @api_router.patch("/admin/appointments/{appointment_id}/status")
 async def admin_update_appointment_status(
     appointment_id: str,
     status: str = Query(..., description="requested, confirmed, rejected, or cancelled"),
     user: dict = Depends(get_current_user),
 ):
-    allowed = {"requested", "confirmed", "rejected", "cancelled"}
+    allowed = {"requested", "confirmed", "in_progress", "completed", "rejected", "cancelled"}
     if status not in allowed:
-        raise HTTPException(status_code=422, detail="Status must be requested, confirmed, rejected, or cancelled.")
-    try:
-        oid = ObjectId(appointment_id)
-    except Exception:
-        raise HTTPException(status_code=422, detail="Invalid appointment id.")
+        raise HTTPException(status_code=422, detail="Status must be requested, confirmed, in_progress, completed, rejected, or cancelled.")
 
-    result = await db.appointments.update_one({"_id": oid}, {"$set": {"status": status}})
+    result = await db.appointments.update_one(
+        appointment_id_query(appointment_id),
+        {"$set": {"status": status}},
+    )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Appointment not found.")
     return {"id": appointment_id, "status": status}
+
+
+@api_router.delete("/admin/appointments/{appointment_id}")
+async def admin_delete_appointment(appointment_id: str, user: dict = Depends(get_current_user)):
+    id_query = appointment_id_query(appointment_id)
+
+    # Keep active requests safe from accidental deletion. Only terminal bookings may be removed.
+    result = await db.appointments.delete_one({
+        **id_query,
+        "status": {"$in": ["completed", "cancelled", "rejected"]},
+    })
+    if result.deleted_count == 0:
+        exists = await db.appointments.find_one(id_query, {"_id": 1})
+        if not exists:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+        raise HTTPException(status_code=409, detail="Only completed, cancelled, or rejected appointments can be deleted.")
+    return {"id": appointment_id, "status": "deleted"}
 
 
 @api_router.post("/auth/refresh")
@@ -673,7 +699,12 @@ async def get_admin_data(user: dict = Depends(get_current_user)):
 
     buy_quotes = await db.buy_quotes.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
 
-    appointments = await db.appointments.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+    appointment_docs = await db.appointments.find({}).sort("created_at", -1).limit(200).to_list(200)
+    appointments = []
+    for doc in appointment_docs:
+        mongo_id = doc.pop("_id", None)
+        doc["id"] = str(mongo_id) if mongo_id is not None else ""
+        appointments.append(doc)
 
     review_docs = await db.reviews.find({}).sort("created_at", -1).limit(200).to_list(200)
 
