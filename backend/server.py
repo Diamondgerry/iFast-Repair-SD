@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ConfigDict, BeforeValidator
 from typing import Annotated, List
 import uuid
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 
 
 ROOT_DIR = Path(__file__).parent
@@ -253,7 +254,8 @@ async def create_appointment(input: AppointmentCreate):
         day = datetime.strptime(data["date"], "%Y-%m-%d").date()
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid date.")
-    if day < datetime.now(timezone.utc).date():
+    local_now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    if day < local_now.date():
         raise HTTPException(status_code=422, detail="Pick a date in the future.")
     if day.weekday() not in APPT_HOURS:
         raise HTTPException(status_code=422, detail="We're closed on Sundays — pick another day.")
@@ -267,6 +269,8 @@ async def create_appointment(input: AppointmentCreate):
     open_m, close_m = APPT_HOURS[day.weekday()]
     if minutes < open_m * 60 or minutes > close_m * 60 - 30:
         raise HTTPException(status_code=422, detail="That time is outside our hours for that day.")
+    if day == local_now.date() and minutes <= local_now.hour * 60 + local_now.minute:
+        raise HTTPException(status_code=422, detail="That appointment time has already passed. Please choose a later time.")
 
     # A request immediately reserves this exact date/time until it is rejected or cancelled.
     appt = Appointment(**data, status="requested")

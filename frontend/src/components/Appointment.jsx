@@ -16,7 +16,25 @@ const localDateString = (date) => {
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 };
-const todayStr = () => localDateString(new Date());
+const sanDiegoNow = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (type) => parts.find((part) => part.type === type)?.value || "00";
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    minutes: Number(get("hour")) * 60 + Number(get("minute")),
+  };
+};
+const todayStr = () => sanDiegoNow().date;
+const timeToMinutes = (time) => {
+  const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time);
+  if (!match) return Number.POSITIVE_INFINITY;
+  let hour = Number(match[1]) % 12;
+  if (match[3] === "PM") hour += 12;
+  return hour * 60 + Number(match[2]);
+};
 const formatTime = (minutes) => {
   const h24 = Math.floor(minutes / 60);
   const mm = String(minutes % 60).padStart(2, "0");
@@ -45,6 +63,13 @@ export default function Appointment() {
   const [bookedTimes, setBookedTimes] = useState([]);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [availabilityError, setAvailabilityError] = useState(false);
+  const [clock, setClock] = useState(() => sanDiegoNow());
+
+  // Refresh the San Diego clock periodically so slots expire while the page remains open.
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(sanDiegoNow()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const slots = useMemo(() => slotsFor(form.date), [form.date]);
@@ -82,6 +107,9 @@ export default function Appointment() {
     e.preventDefault();
     if (sending) return;
     if (!form.date || !form.time) return toast.error("Please choose an available date and time.");
+    if (form.date === clock.date && timeToMinutes(form.time) <= clock.minutes) {
+      return toast.error("That appointment time has already passed. Please choose a later time.");
+    }
     if (bookedTimes.includes(form.time)) return toast.error("That time is no longer available. Please choose another.");
     setSending(true);
     try {
@@ -156,9 +184,12 @@ export default function Appointment() {
             {!form.date ? <p className="rounded-xl border border-dashed border-white/15 px-4 py-5 text-center text-sm text-white/40">Select a date to see available times.</p> : loadingAvailability ? <p className="rounded-xl px-4 py-5 text-center text-sm text-white/50">Checking availability…</p> : availabilityError ? <p className="rounded-xl border border-red-400/30 bg-red-400/5 px-4 py-4 text-sm text-red-200">Couldn't load live availability. Please refresh or try again.</p> : (
               <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
                 {slots.map((time) => {
-                  const unavailable = bookedTimes.includes(time);
+                  const pastTime = form.date === clock.date && timeToMinutes(time) <= clock.minutes;
+                  const booked = bookedTimes.includes(time);
+                  const unavailable = booked || pastTime;
                   const selected = form.time === time;
-                  return <button key={time} type="button" disabled={unavailable} onClick={() => setForm((f) => ({ ...f, time }))} className={`rounded-lg border px-3 py-3 text-sm font-semibold transition ${unavailable ? "cursor-not-allowed border-white/5 bg-white/[0.02] text-white/20 line-through" : selected ? "border-[#FFD60A] bg-[#FFD60A] text-[#07111F]" : "border-white/10 bg-white/[0.04] text-white hover:border-[#FFD60A]/70"}`}>{time}{unavailable && <span className="ml-1 text-[10px] no-underline">Booked</span>}</button>;
+                  const reason = booked ? "Booked" : "Passed";
+                  return <button key={time} type="button" disabled={unavailable} onClick={() => setForm((f) => ({ ...f, time }))} aria-label={`${time}${unavailable ? `, ${reason.toLowerCase()}` : ", available"}`} className={`rounded-lg border px-3 py-3 text-sm font-semibold transition ${unavailable ? "cursor-not-allowed border-white/5 bg-white/[0.02] text-white/20 line-through" : selected ? "border-[#FFD60A] bg-[#FFD60A] text-[#07111F]" : "border-white/10 bg-white/[0.04] text-white hover:border-[#FFD60A]/70"}`}>{time}{unavailable && <span className="ml-1 text-[10px] no-underline">{reason}</span>}</button>;
                 })}
               </div>
             )}
