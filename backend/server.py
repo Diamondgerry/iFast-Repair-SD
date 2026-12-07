@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo.errors import DuplicateKeyError
 from bson import ObjectId
 import os
 import logging
@@ -54,6 +55,12 @@ INDEXES: dict[str, list[IndexModel]] = {
     "appointments": [
         IndexModel([("date", ASCENDING)], name="date_asc"),
         IndexModel([("created_at", DESCENDING)], name="created_at_desc"),
+        IndexModel(
+            [("date", ASCENDING), ("time", ASCENDING)],
+            name="one_active_appointment_per_slot",
+            unique=True,
+            partialFilterExpression={"status": {"$in": ["requested", "pending", "confirmed"]}},
+        ),
     ],
     "sell_quotes": [
         IndexModel([("created_at", DESCENDING)], name="created_at_desc"),
@@ -214,6 +221,28 @@ async def create_quote(input: QuoteCreate):
 APPT_HOURS = {0: (8, 17), 1: (8, 17), 2: (8, 17), 3: (8, 17), 4: (8, 17), 5: (9, 15)}  # weekday() -> open/close hour; Sunday closed
 
 
+@api_router.get("/appointment/availability")
+async def get_appointment_availability(date: str = Query(..., description="Appointment date in YYYY-MM-DD format")):
+    """Return times already reserved by pending/requested/confirmed appointments."""
+    try:
+        day = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid date. Use YYYY-MM-DD.")
+
+    if day.weekday() not in APPT_HOURS:
+        return {"date": date, "booked_times": []}
+
+    booked = await db.appointments.find(
+        {
+            "date": date,
+            "status": {"$in": ["requested", "pending", "confirmed"]},
+        },
+        {"_id": 0, "time": 1},
+    ).to_list(500)
+
+    return {"date": date, "booked_times": sorted({item["time"] for item in booked if item.get("time")})}
+
+
 @api_router.post("/appointment", response_model=AppointmentOut)
 async def create_appointment(input: AppointmentCreate):
     data = input.model_dump()
@@ -232,13 +261,22 @@ async def create_appointment(input: AppointmentCreate):
         t = datetime.strptime(data["time"], "%I:%M %p")
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid time.")
+    if t.minute not in (0, 15, 30, 45):
+        raise HTTPException(status_code=422, detail="Choose a 15-minute time slot.")
     minutes = t.hour * 60 + t.minute
     open_m, close_m = APPT_HOURS[day.weekday()]
     if minutes < open_m * 60 or minutes > close_m * 60 - 30:
         raise HTTPException(status_code=422, detail="That time is outside our hours for that day.")
-    appt = Appointment(**data)
-    await db.appointments.insert_one(appt.to_mongo())
+
+    # A request immediately reserves this exact date/time until it is rejected or cancelled.
+    appt = Appointment(**data, status="requested")
+    try:
+        await db.appointments.insert_one(appt.to_mongo())
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="That appointment time has just been booked. Please choose another time.")
+
     return AppointmentOut(id=str(appt.id), date=appt.date, time=appt.time, status=appt.status)
+
 
 @api_router.post("/sell-quote")
 async def create_sell_quote(input: SellQuoteCreate):
@@ -584,6 +622,26 @@ async def auth_logout(response: Response):
 @api_router.get("/auth/me")
 async def auth_me(user: dict = Depends(get_current_user)):
     return {"email": user["email"], "role": user.get("role", "admin")}
+
+
+@api_router.patch("/admin/appointments/{appointment_id}/status")
+async def admin_update_appointment_status(
+    appointment_id: str,
+    status: str = Query(..., description="requested, confirmed, rejected, or cancelled"),
+    user: dict = Depends(get_current_user),
+):
+    allowed = {"requested", "confirmed", "rejected", "cancelled"}
+    if status not in allowed:
+        raise HTTPException(status_code=422, detail="Status must be requested, confirmed, rejected, or cancelled.")
+    try:
+        oid = ObjectId(appointment_id)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Invalid appointment id.")
+
+    result = await db.appointments.update_one({"_id": oid}, {"$set": {"status": status}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Appointment not found.")
+    return {"id": appointment_id, "status": status}
 
 
 @api_router.post("/auth/refresh")

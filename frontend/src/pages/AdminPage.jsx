@@ -199,9 +199,12 @@ const DEVICE_CATALOG = {
       "iPad Pro 11-inch (1st–4th Gen)": ["Space Gray", "Silver"],
       "iPad Air 13-inch (M2/M3)": ["Space Gray", "Starlight", "Purple", "Blue"],
       "iPad Air 11-inch (M2/M3)": ["Space Gray", "Starlight", "Purple", "Blue"],
-      "iPad Air (4th/5th Gen)": ["Space Gray", "Silver", "Rose Gold", "Green", "Sky Blue", "Starlight", "Purple", "Pink"],
+      "iPad Air (4th Gen)": ["Space Gray", "Silver", "Rose Gold", "Green", "Sky Blue", "Starlight", "Purple", "Pink"],
+      "iPad Air (5th Gen)": ["Space Gray", "Silver", "Rose Gold", "Green", "Sky Blue", "Starlight", "Purple", "Pink"],
       "iPad (10th Gen)": ["Silver", "Blue", "Pink", "Yellow"],
-      "iPad (7th/8th/9th Gen)": ["Space Gray", "Silver", "Gold"],
+      "iPad (7th Gen)": ["Space Gray", "Silver", "Gold"],
+      "iPad (8th gen)": ["Space Gray", "Silver", "Gold"],
+      "iPad (9th Gen)": ["Space Gray", "Silver", "Gold"],
       "iPad mini (A17 Pro / 6th Gen)": ["Space Gray", "Starlight", "Purple", "Blue", "Pink"],
     },
     SAMSUNG: {
@@ -272,6 +275,7 @@ const DEVICE_CATALOG = {
       "MacBook Pro 16-inch (M1 / M2 Pro & Max)": ["Space Gray", "Silver"],
       "MacBook Pro 14-inch (M1 / M2 Pro & Max)": ["Space Gray", "Silver"],
       "MacBook Pro 13-inch (M1 / M2 / Intel)": ["Space Gray", "Silver"],
+      "Macboook Pro 13.3 inch A1989": ['Space Gray','Silver'],
       "MacBook Air 15-inch (M4)": ["Sky Blue", "Midnight", "Starlight", "Silver"],
       "MacBook Air 13-inch (M4)": ["Sky Blue", "Midnight", "Starlight", "Silver"],
       "MacBook Air 15-inch (M2 / M3)": ["Midnight", "Starlight", "Space Gray", "Silver"],
@@ -295,6 +299,7 @@ const DEVICE_CATALOG = {
       "Inspiron 16 Plus": ["Ice Blue", "Dark Green"],
       "Inspiron 15": ["Carbon Black", "Platinum Silver"],
       "Latitude 7440 / 7450": ["Aluminum Titan Gray"],
+      "XPS 13 9360" : ['Platinum Silver', 'Rose Gold'],
     },
     HP: {
       "Spectre x360 16": ["Nightfall Black", "Slate Blue"],
@@ -303,6 +308,8 @@ const DEVICE_CATALOG = {
       "OmniBook Ultra Flip 14": ["Eclipse Gray", "Atmospheric Blue"],
       "Pavilion 15": ["Natural Silver", "Warm Gold", "Fog Blue"],
       "EliteBook 840 G10 / G11": ["Silver"],
+      "Envy x360 13 2021": ['Natural Silver', 'Pale Gold'],
+      "EliteBook x360 2018": ['Silver'],
     },
     LENOVO: {
       "ThinkPad X1 Carbon (Gen 11 / Gen 12)": ["Deep Black"],
@@ -315,6 +322,7 @@ const DEVICE_CATALOG = {
     ASUS: {
       "ROG Zephyrus G16": ["Eclipse Gray", "Platinum White"],
       "ROG Zephyrus G14": ["Eclipse Gray", "Platinum White"],
+      "ROG Strix Scar 17 G732L": ['Black'],
       "Zenbook 14 OLED": ["Ponder Blue", "Foggy Silver", "Jasper Gray"],
       "Zenbook Duo (Dual Screen)": ["Inkwell Gray"],
       "Vivobook S 15 / S 16": ["Neutral Black", "Cool Silver", "Mist Blue"],
