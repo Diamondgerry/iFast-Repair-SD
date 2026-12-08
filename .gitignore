@@ -10,3 +10,4 @@ frontend/build/
 .firebase/
 *.log
 .DS_Store
+frontend.zip
