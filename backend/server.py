@@ -880,11 +880,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=[
-        "https://www.ifastrepairplus.com",
-        "https://ifastrepairplus.com",
-        "https://web.app",
-        os.environ.get("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/"),
-    ],
+    "https://www.ifastrepairplus.com",
+    "https://ifastrepairplus.com",
+    "https://web.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    os.environ.get("FRONTEND_URL", "").strip().rstrip("/"),
+],
     allow_methods=["*"],
     allow_headers=["*"],
 )
